@@ -47,6 +47,7 @@ input[type="datetime-local"]::-webkit-calendar-picker-indicator {
   input[type="datetime-local"] { font-size:14px; }
 }
 .auth-screen{min-height:100vh;display:grid;place-items:center;padding:22px}.auth-card{width:min(100%,420px);background:linear-gradient(180deg,rgba(25,33,47,.98),rgba(18,24,35,.98));border:1px solid var(--line);border-radius:20px;padding:25px;box-shadow:0 18px 55px #0005}.auth-card h1{margin:0 0 5px;font-size:25px}.auth-card>p{color:var(--muted);margin:0 0 20px}.auth-tabs{display:flex;gap:8px;margin-bottom:18px}.auth-tabs button{flex:1}.auth-field{margin:12px 0}.auth-submit{width:100%;margin-top:8px}.auth-message{font-size:13px;color:var(--yellow);min-height:20px;margin-top:12px}.user-tools{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.user-name{font-size:13px;color:var(--muted)}body:not(.authenticated) .wrap{display:none}body.authenticated .auth-screen{display:none}
+.calendar-toolbar{display:flex;align-items:center;justify-content:center;gap:10px;margin:12px 0 16px}.calendar-toolbar strong{min-width:145px;text-align:center;text-transform:capitalize}.calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:7px}.calendar-weekdays{margin-bottom:7px;text-align:center;color:var(--muted);font-size:12px;font-weight:700}.calendar-day{min-width:0;min-height:74px;padding:8px 4px;border:1px solid var(--line);border-radius:11px;background:#111722;color:var(--text);display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer}.calendar-day:hover{border-color:#65d69a}.calendar-day.muted{opacity:.35}.calendar-day.selected{border:2px solid var(--green);background:#1b332d}.calendar-day.today .day-number{color:var(--green);font-weight:800}.day-number{font-size:14px}.day-total{font-size:11px;color:#a9d8ff;font-weight:700;white-space:nowrap}.day-count{font-size:10px;color:var(--muted)}.calendar-detail{margin-top:18px;padding-top:15px;border-top:1px solid var(--line)}.calendar-detail h3{margin:0 0 10px;font-size:15px;text-transform:capitalize}.calendar-summary{color:var(--muted);font-size:13px;margin-bottom:12px}@media(max-width:520px){.calendar-grid{gap:4px}.calendar-day{min-height:61px;padding:6px 1px;border-radius:8px}.day-total{font-size:9px}.day-count{font-size:9px}.calendar-toolbar{gap:6px}.calendar-toolbar strong{min-width:115px;font-size:14px}}
 </style>
 </head>
 <body>
@@ -103,8 +104,11 @@ input[type="datetime-local"]::-webkit-calendar-picker-indicator {
   </section>
 
   <section class="card" style="margin-top:15px">
-    <div class="sectionhead"><h2>Geschiedenis</h2><div class="actions"><button class="btn tiny" id="clearAll">Alles verwijderen</button></div></div>
-    <div id="history"></div>
+    <div class="sectionhead"><h2>Agenda · drankinname per dag</h2><div class="actions"><button class="btn tiny" id="clearAll">Alles verwijderen</button></div></div>
+    <div class="calendar-toolbar"><button class="btn tiny" id="calendarPrev" aria-label="Vorige maand">‹</button><strong id="calendarMonth"></strong><button class="btn tiny" id="calendarNext" aria-label="Volgende maand">›</button><button class="btn tiny" id="calendarToday">Vandaag</button></div>
+    <div class="calendar-grid calendar-weekdays"><span>Ma</span><span>Di</span><span>Wo</span><span>Do</span><span>Vr</span><span>Za</span><span>Zo</span></div>
+    <div class="calendar-grid" id="calendarDays"></div>
+    <div class="calendar-detail" id="calendarDetail"></div>
   </section>
 
 
@@ -148,6 +152,7 @@ let currentUser=null,syncReady=false;
 const STORAGE_KEY='biermeter_drinks_v1';
 const BASE_ML=330, BASE_ABV=5;
 let drinks=[],shownWarnings={};
+let calendarCursor=new Date();let selectedCalendarDate=localDateKey(new Date());
 function load(){try{return JSON.parse(localStorage.getItem(STORAGE_KEY)||'[]')}catch(e){return []}}
 function saveLocal(){try{localStorage.setItem(STORAGE_KEY,JSON.stringify(drinks));return true}catch(e){return false}}
 function save(){return saveLocal()}
@@ -172,6 +177,7 @@ function todayKey(){return localDateKey()}
 function keyFor(d){return localDateKey(new Date(d.datetime))}
 function todayDrinks(){return drinks.filter(d=>keyFor(d)===todayKey()).sort((a,b)=>new Date(a.datetime)-new Date(b.datetime))}
 function totalToday(){return todayDrinks().reduce((s,d)=>s+equivalent(d),0)}
+function localDateKey(d){const y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,'0'),day=String(d.getDate()).padStart(2,'0');return y+'-'+m+'-'+day}
 function fmt(n){return n.toFixed(2).replace('.',',')}
 function fmtDate(date){return new Date(date).toLocaleString('nl-NL',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}
 function statusFor(n){
@@ -196,19 +202,32 @@ function render(){
  else if(n>=5){notice.className='notice show stop';notice.textContent='🛑 Stop met drinken anders krijg je mogelijk een kater. Meer alcohol kan ook gevaarlijk zijn.'}
  else if(n>2){notice.className='notice show warn';notice.textContent='⚠️ Let op: aangeschoten. Je hebt meer dan 2 standaardbier-equivalenten geregistreerd. Stop bij voorkeur met drinken.'}
  document.getElementById('todayList').innerHTML=list.length?list.map(d=>row(d)).join(''):'<div class="empty">Nog geen drankjes toegevoegd vandaag.</div>';
- renderHistory();
+ renderCalendar();
 }
 function row(d){return `<div class="drink"><div class="drinkicon">🍻</div><div class="drinkmain"><b>${escapeHtml(d.name)}</b><small>${d.amount} ml · ${d.percentage}% · ${fmtDate(d.datetime)}</small></div><div class="eq">${fmt(equivalent(d))} 🍺<small>equivalent</small></div><button class="del" title="Verwijderen" data-delete="${d.id}">×</button></div>`}
-function renderHistory(){
- const grouped={};
- [...drinks].sort((a,b)=>new Date(b.datetime)-new Date(a.datetime)).forEach(d=>{const k=keyFor(d);(grouped[k] ||= []).push(d)});
- const keys=Object.keys(grouped).sort((a,b)=>b.localeCompare(a));
- document.getElementById('history').innerHTML=keys.length?keys.map(k=>{
- const total=grouped[k].reduce((s,d)=>s+equivalent(d),0);
- const date=new Date(k+'T12:00:00').toLocaleDateString('nl-NL',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
- return `<div class="historyday"><h3>${date} · ${fmt(total)} 🍺 equivalent</h3><div class="list">${grouped[k].sort((a,b)=>new Date(b.datetime)-new Date(a.datetime)).map(row).join('')}</div></div>`
- }).join(''):'<div class="empty">Je geschiedenis is nog leeg.</div>';
+function renderCalendar(){
+ const monthStart=new Date(calendarCursor.getFullYear(),calendarCursor.getMonth(),1);
+ const monthEnd=new Date(calendarCursor.getFullYear(),calendarCursor.getMonth()+1,0);
+ document.getElementById('calendarMonth').textContent=monthStart.toLocaleDateString('nl-NL',{month:'long',year:'numeric'});
+ const offset=(monthStart.getDay()+6)%7, totalCells=Math.ceil((offset+monthEnd.getDate())/7)*7;
+ const todayKey=localDateKey(new Date());
+ let html='';
+ for(let i=0;i<totalCells;i++){
+  const date=new Date(monthStart.getFullYear(),monthStart.getMonth(),1-offset+i),key=localDateKey(date);
+  const dayDrinks=drinks.filter(d=>keyFor(d)===key),total=dayDrinks.reduce((sum,d)=>sum+equivalent(d),0);
+  const classes=['calendar-day'];if(date.getMonth()!==monthStart.getMonth())classes.push('muted');if(key===selectedCalendarDate)classes.push('selected');if(key===todayKey)classes.push('today');
+  html+=`<button type="button" class="${classes.join(' ')}" data-caldate="${key}"><span class="day-number">${date.getDate()}</span>${dayDrinks.length?`<span class="day-total">${fmt(total)} 🍺</span><span class="day-count">${dayDrinks.length} drank${dayDrinks.length===1?'je':'jes'}</span>`:'<span class="day-count">—</span>'}</button>`;
+ }
+ document.getElementById('calendarDays').innerHTML=html;
+ const selected=new Date(selectedCalendarDate+'T12:00:00');
+ const dayDrinks=drinks.filter(d=>keyFor(d)===selectedCalendarDate).sort((a,b)=>new Date(a.datetime)-new Date(b.datetime));
+ const total=dayDrinks.reduce((sum,d)=>sum+equivalent(d),0);
+ document.getElementById('calendarDetail').innerHTML=`<h3>${selected.toLocaleDateString('nl-NL',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</h3><div class="calendar-summary">${dayDrinks.length} drankje${dayDrinks.length===1?'':'s'} · ${fmt(total)} standaardbier-equivalent · ${Math.round(dayDrinks.reduce((sum,d)=>sum+pureAlcohol(d),0))} gram pure alcohol</div>${dayDrinks.length?`<div class="list">${dayDrinks.map(row).join('')}</div>`:'<div class="empty">Geen drankjes geregistreerd op deze dag.</div>'}`;
 }
+document.getElementById('calendarPrev').addEventListener('click',()=>{calendarCursor=new Date(calendarCursor.getFullYear(),calendarCursor.getMonth()-1,1);renderCalendar()});
+document.getElementById('calendarNext').addEventListener('click',()=>{calendarCursor=new Date(calendarCursor.getFullYear(),calendarCursor.getMonth()+1,1);renderCalendar()});
+document.getElementById('calendarToday').addEventListener('click',()=>{calendarCursor=new Date();selectedCalendarDate=localDateKey(new Date());renderCalendar()});
+document.getElementById('calendarDays').addEventListener('click',e=>{const b=e.target.closest('[data-caldate]');if(!b)return;selectedCalendarDate=b.dataset.caldate;const d=new Date(selectedCalendarDate+'T12:00:00');calendarCursor=new Date(d.getFullYear(),d.getMonth(),1);renderCalendar()});
 function escapeHtml(str){return String(str).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function setNow(){const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());document.getElementById('datetime').value=d.toISOString().slice(0,16)}
 document.getElementById('drinkForm').addEventListener('submit',async e=>{
