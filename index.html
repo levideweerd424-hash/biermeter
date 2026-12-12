@@ -163,10 +163,58 @@ document.getElementById('showLogin').addEventListener('click',()=>setAuthMode('l
 document.getElementById('showRegister').addEventListener('click',()=>setAuthMode('register'));
 function setCloudStatus(text,kind){let el=document.getElementById('cloudStatus');if(el){el.textContent=text;el.className='cloud-status '+kind}}
 async function loadUserData(){const {data,error}=await supabaseClient.from('drinks').select('*').order('consumed_at',{ascending:false});if(error)throw error;drinks=(data||[]).map(fromDb);saveLocal();syncReady=true;document.body.classList.add('authenticated');const shown=currentUser.user_metadata?.username||localStorage.getItem('biermeter_username_'+currentUser.id)||'gebruiker';document.getElementById('signedInAs').textContent='Ingelogd als '+shown;render();setCloudStatus('✓ Verbonden met database','ok')}
-async function cloudAuthSubmit(e){e.preventDefault();const username=document.getElementById('authUsername').value.trim(),email=document.getElementById('authEmail').value.trim(),password=document.getElementById('authPassword').value,msg=document.getElementById('authMessage'),btn=document.getElementById('authSubmit');if(authMode==='register'&&!/^[A-Za-z0-9._-]{3,24}$/.test(username)){msg.textContent='Gebruik voor je gebruikersnaam 3–24 tekens: letters, cijfers, punt, streepje of underscore.';return}if(!email){msg.textContent='Vul je e-mailadres in.';return}if(password.length<8){msg.textContent='Je wachtwoord moet minimaal 8 tekens bevatten.';return}btn.disabled=true;btn.textContent='Even wachten…';msg.textContent='';try{let user;if(authMode==='register'){const {data:sessionData,error:sessionError}=await supabaseClient.auth.getSession();if(sessionError)throw sessionError;let result;if(sessionData.session?.user?.is_anonymous){result=await supabaseClient.auth.updateUser({email,password,data:{username}})}else{result=await supabaseClient.auth.signUp({email,password,options:{data:{username}}})}if(result.error)throw result.error;user=result.data.user;if(!user)throw new Error('Account kon niet worden aangemaakt. Probeer het opnieuw.');const {data:latest}=await supabaseClient.auth.getSession();if(!latest.session){msg.textContent='Account aangemaakt. Controleer je e-mail om je account te bevestigen en log daarna in.';return}currentUser=latest.session.user}else{const {data,error}=await supabaseClient.auth.signInWithPassword({email,password});if(error)throw error;currentUser=data.user}if(!currentUser)throw new Error('Inloggen is niet gelukt.');localStorage.setItem('biermeter_username_'+currentUser.id,authMode==='register'?username:(currentUser.user_metadata?.username||email.split('@')[0]));await loadUserData();document.getElementById('authPassword').value=''}catch(err){msg.textContent=err.message||'Er is iets misgegaan.'}finally{btn.disabled=false;btn.textContent=authMode==='register'?'Account aanmaken':'Inloggen'}}
+async function cloudAuthSubmit(e){
+ e.preventDefault();
+ const username=document.getElementById('authUsername').value.trim();
+ const email=document.getElementById('authEmail').value.trim().toLowerCase();
+ const password=document.getElementById('authPassword').value;
+ const msg=document.getElementById('authMessage'),btn=document.getElementById('authSubmit');
+ if(authMode==='register'&&!/^[A-Za-z0-9._-]{3,24}$/.test(username)){msg.textContent='Gebruik voor je gebruikersnaam 3–24 tekens: letters, cijfers, punt, streepje of underscore.';return}
+ if(!email){msg.textContent='Vul je e-mailadres in.';return}
+ if(password.length<8){msg.textContent='Je wachtwoord moet minimaal 8 tekens bevatten.';return}
+ btn.disabled=true;btn.textContent='Even wachten…';msg.textContent='';
+ try{
+  if(authMode==='register'){
+   // Maak een normaal account aan. Gebruik geen anonieme sessie-update:
+   // die triggert e-mailwijzigingsbevestiging en kan de Supabase-maillimiet raken.
+   const {data,error}=await supabaseClient.auth.signUp({email,password,options:{data:{username}}});
+   if(error)throw error;
+   if(!data.session){
+    msg.textContent='Accountverzoek ontvangen. Als e-mailbevestiging in Supabase uit staat, probeer dan Inloggen. Staat die aan, bevestig eerst de e-mail.';
+    return;
+   }
+   currentUser=data.user||data.session.user;
+   localStorage.setItem('biermeter_username_'+currentUser.id,username);
+  }else{
+   const {data,error}=await supabaseClient.auth.signInWithPassword({email,password});
+   if(error)throw error;
+   currentUser=data.user;
+   localStorage.setItem('biermeter_username_'+currentUser.id,currentUser.user_metadata?.username||email.split('@')[0]);
+  }
+  if(!currentUser)throw new Error('Supabase heeft geen gebruikerssessie teruggegeven. Controleer de Email-provider en Confirm signup-instelling.');
+  await loadUserData();
+  document.getElementById('authPassword').value='';
+ }catch(err){
+  const m=String(err.message||'');
+  if(/rate limit|email rate limit/i.test(m))msg.textContent='Supabase heeft tijdelijk te veel registratieverzoeken ontvangen. Wacht tot de limiet is gereset en probeer het daarna opnieuw. Herhaald klikken helpt niet.';
+  else if(/already registered|already been registered|user already exists/i.test(m))msg.textContent='Voor dit e-mailadres bestaat al een account. Kies Inloggen of gebruik Wachtwoord vergeten in Supabase.';
+  else msg.textContent=m||'Er is iets misgegaan.';
+ }finally{btn.disabled=false;btn.textContent=authMode==='register'?'Account aanmaken':'Inloggen'}
+}
 document.getElementById('authForm').addEventListener('submit',cloudAuthSubmit);
 document.getElementById('logoutBtn').addEventListener('click',async()=>{await supabaseClient.auth.signOut();currentUser=null;syncReady=false;drinks=[];document.body.classList.remove('authenticated');document.getElementById('authPassword').value='';setAuthMode('login')});
-async function initCloud(){try{const {data:{session},error}=await supabaseClient.auth.getSession();if(error)throw error;if(session&&!session.user.is_anonymous){currentUser=session.user;await loadUserData()}else{if(!session){const {error:anonError}=await supabaseClient.auth.signInAnonymously();if(anonError)throw anonError}setCloudStatus('Log in om je persoonlijke registraties te bekijken','pending')}}catch(err){console.error(err);document.getElementById('authMessage').textContent='Verbinding met Supabase mislukt: '+(err.message||err);setCloudStatus('Databaseverbinding mislukt','error')}}
+async function initCloud(){
+ try{
+  const {data:{session},error}=await supabaseClient.auth.getSession();
+  if(error)throw error;
+  if(session&&!session.user.is_anonymous){currentUser=session.user;await loadUserData()}
+  else{
+   // Geen anonieme accounts meer aanmaken: registratie gebruikt direct e-mail + wachtwoord.
+   if(session?.user?.is_anonymous){await supabaseClient.auth.signOut()}
+   setCloudStatus('Log in om je persoonlijke registraties te bekijken','pending');
+  }
+ }catch(err){console.error(err);document.getElementById('authMessage').textContent='Verbinding met Supabase mislukt: '+(err.message||err);setCloudStatus('Databaseverbinding mislukt','error')}
+}
 async function cloudInsert(d){if(!syncReady||!currentUser)throw new Error('Log eerst in');const {error}=await supabaseClient.from('drinks').insert({user_id:currentUser.id,drink_name:d.name,alcohol_percentage:d.percentage,volume_ml:d.amount,consumed_at:new Date(d.datetime).toISOString()});if(error)throw error}
 async function cloudDelete(id){const {error}=await supabaseClient.from('drinks').delete().eq('id',id);if(error)throw error}
 async function cloudDeleteAll(){const {error}=await supabaseClient.from('drinks').delete().eq('user_id',currentUser.id);if(error)throw error}
