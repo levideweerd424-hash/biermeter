@@ -57,7 +57,6 @@ input[type="datetime-local"]::-webkit-calendar-picker-indicator {
 <div class="auth-tabs"><button class="btn primary" id="showLogin" type="button">Inloggen</button><button class="btn" id="showRegister" type="button">Account maken</button></div>
 <form id="authForm">
 <div class="auth-field" id="usernameField"><label for="authUsername">Gebruikersnaam</label><input id="authUsername" autocomplete="username" minlength="3" maxlength="24" pattern="[A-Za-z0-9._-]+" placeholder="Bijv. bierliefhebber"></div>
-<div class="auth-field" id="emailField"><label for="authEmail">E-mailadres</label><input id="authEmail" type="email" autocomplete="email" placeholder="jij@voorbeeld.nl" required></div>
 <div class="auth-field"><label for="authPassword">Wachtwoord</label><input id="authPassword" type="password" autocomplete="current-password" minlength="8" placeholder="Minimaal 8 tekens" required></div>
 <button class="btn primary auth-submit" id="authSubmit" type="submit">Inloggen</button></form>
 <div class="auth-message" id="authMessage" role="status"></div>
@@ -158,46 +157,40 @@ function saveLocal(){try{localStorage.setItem(STORAGE_KEY,JSON.stringify(drinks)
 function save(){return saveLocal()}
 function fromDb(r){return {id:r.id,name:r.drink_name,percentage:Number(r.alcohol_percentage),amount:Number(r.volume_ml),datetime:r.consumed_at}}
 let authMode='login';
-function setAuthMode(mode){authMode=mode;const reg=mode==='register';document.getElementById('authTitle').textContent=reg?'Maak je account aan':'Welkom terug';document.getElementById('authIntro').textContent=reg?'Kies een gebruikersnaam, e-mailadres en wachtwoord.':'Log in met je e-mailadres en wachtwoord.';document.getElementById('usernameField').style.display=reg?'block':'none';document.getElementById('authUsername').required=reg;document.getElementById('authEmail').autocomplete=reg?'email':'username';document.getElementById('authSubmit').textContent=reg?'Account aanmaken':'Inloggen';document.getElementById('authPassword').autocomplete=reg?'new-password':'current-password';document.getElementById('showLogin').classList.toggle('primary',!reg);document.getElementById('showRegister').classList.toggle('primary',reg);document.getElementById('authMessage').textContent=''}
+function setAuthMode(mode){authMode=mode;const reg=mode==='register';document.getElementById('authTitle').textContent=reg?'Maak je account aan':'Welkom terug';document.getElementById('authIntro').textContent=reg?'Kies een gebruikersnaam en wachtwoord.':'Log in met je gebruikersnaam en wachtwoord.';document.getElementById('usernameField').style.display='block';document.getElementById('authUsername').required=true;document.getElementById('authUsername').autocomplete='username';document.getElementById('authSubmit').textContent=reg?'Account aanmaken':'Inloggen';document.getElementById('authPassword').autocomplete=reg?'new-password':'current-password';document.getElementById('showLogin').classList.toggle('primary',!reg);document.getElementById('showRegister').classList.toggle('primary',reg);document.getElementById('authMessage').textContent=''}
 document.getElementById('showLogin').addEventListener('click',()=>setAuthMode('login'));
 document.getElementById('showRegister').addEventListener('click',()=>setAuthMode('register'));
 function setCloudStatus(text,kind){let el=document.getElementById('cloudStatus');if(el){el.textContent=text;el.className='cloud-status '+kind}}
 async function loadUserData(){const {data,error}=await supabaseClient.from('drinks').select('*').order('consumed_at',{ascending:false});if(error)throw error;drinks=(data||[]).map(fromDb);saveLocal();syncReady=true;document.body.classList.add('authenticated');const shown=currentUser.user_metadata?.username||localStorage.getItem('biermeter_username_'+currentUser.id)||'gebruiker';document.getElementById('signedInAs').textContent='Ingelogd als '+shown;render();setCloudStatus('✓ Verbonden met database','ok')}
+function usernameToInternalEmail(username){return username.trim().toLowerCase()+'@users.example.com'}
 async function cloudAuthSubmit(e){
  e.preventDefault();
  const username=document.getElementById('authUsername').value.trim();
- const email=document.getElementById('authEmail').value.trim().toLowerCase();
  const password=document.getElementById('authPassword').value;
  const msg=document.getElementById('authMessage'),btn=document.getElementById('authSubmit');
- if(authMode==='register'&&!/^[A-Za-z0-9._-]{3,24}$/.test(username)){msg.textContent='Gebruik voor je gebruikersnaam 3–24 tekens: letters, cijfers, punt, streepje of underscore.';return}
- if(!email){msg.textContent='Vul je e-mailadres in.';return}
+ if(!/^[A-Za-z0-9._-]{3,24}$/.test(username)){msg.textContent='Gebruik 3–24 tekens: letters, cijfers, punt, streepje of underscore.';return}
  if(password.length<8){msg.textContent='Je wachtwoord moet minimaal 8 tekens bevatten.';return}
  btn.disabled=true;btn.textContent='Even wachten…';msg.textContent='';
  try{
+  const email=usernameToInternalEmail(username);
   if(authMode==='register'){
-   // Maak een normaal account aan. Gebruik geen anonieme sessie-update:
-   // die triggert e-mailwijzigingsbevestiging en kan de Supabase-maillimiet raken.
    const {data,error}=await supabaseClient.auth.signUp({email,password,options:{data:{username}}});
    if(error)throw error;
-   if(!data.session){
-    msg.textContent='Accountverzoek ontvangen. Als e-mailbevestiging in Supabase uit staat, probeer dan Inloggen. Staat die aan, bevestig eerst de e-mail.';
-    return;
-   }
+   if(!data.session){msg.textContent='Supabase heeft geen sessie aangemaakt. Controleer of Confirm signup uit staat bij Authentication → Sign In / Providers → Email.';return}
    currentUser=data.user||data.session.user;
-   localStorage.setItem('biermeter_username_'+currentUser.id,username);
   }else{
    const {data,error}=await supabaseClient.auth.signInWithPassword({email,password});
    if(error)throw error;
    currentUser=data.user;
-   localStorage.setItem('biermeter_username_'+currentUser.id,currentUser.user_metadata?.username||email.split('@')[0]);
   }
-  if(!currentUser)throw new Error('Supabase heeft geen gebruikerssessie teruggegeven. Controleer de Email-provider en Confirm signup-instelling.');
+  if(!currentUser)throw new Error('Account kon niet worden geopend. Probeer het opnieuw.');
+  localStorage.setItem('biermeter_username_'+currentUser.id,username);
   await loadUserData();
   document.getElementById('authPassword').value='';
  }catch(err){
   const m=String(err.message||'');
-  if(/rate limit|email rate limit/i.test(m))msg.textContent='Supabase heeft tijdelijk te veel registratieverzoeken ontvangen. Wacht tot de limiet is gereset en probeer het daarna opnieuw. Herhaald klikken helpt niet.';
-  else if(/already registered|already been registered|user already exists/i.test(m))msg.textContent='Voor dit e-mailadres bestaat al een account. Kies Inloggen of gebruik Wachtwoord vergeten in Supabase.';
+  if(/rate limit|email rate limit/i.test(m))msg.textContent='Supabase blokkeert tijdelijk nieuwe registraties. Controleer Confirm signup: deze moet UIT staan. Wacht daarna tot de tijdelijke limiet is gereset.';
+  else if(/already registered|already been registered|user already exists/i.test(m))msg.textContent='Deze gebruikersnaam bestaat al. Kies Inloggen of gebruik een andere gebruikersnaam.';
   else msg.textContent=m||'Er is iets misgegaan.';
  }finally{btn.disabled=false;btn.textContent=authMode==='register'?'Account aanmaken':'Inloggen'}
 }
