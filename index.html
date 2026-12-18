@@ -143,7 +143,7 @@ function save(){return saveLocal()}
 function equivalent(d){return (Number(d.amount)*Number(d.percentage))/(BASE_ML*BASE_ABV)}
 function pureAlcohol(d){return Number(d.amount)*(Number(d.percentage)/100)*0.789}
 function todayKey(){return localDateKey()}
-function keyFor(d){return localDateKey(new Date(d.datetime))}
+function keyFor(d){const date=new Date(d.datetime);if(date.getHours()<5)date.setDate(date.getDate()-1);return localDateKey(date)}
 function todayDrinks(){return drinks.filter(d=>keyFor(d)===todayKey()).sort((a,b)=>new Date(a.datetime)-new Date(b.datetime))}
 function totalToday(){return todayDrinks().reduce((s,d)=>s+equivalent(d),0)}
 function localDateKey(d){const y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,'0'),day=String(d.getDate()).padStart(2,'0');return y+'-'+m+'-'+day}
