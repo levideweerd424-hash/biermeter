@@ -92,7 +92,7 @@ input[type="datetime-local"]::-webkit-calendar-picker-indicator {
   </section>
 
   <section class="card" style="margin-top:15px">
-<section class="card hangover-section" id="hangoverSection" style="margin-top:15px"><div class="sectionhead"><h2>🌤️ Hoe voel je je vandaag?</h2><span class="sub">Check-in na een drinkdag</span></div><div id="hangoverPrompt"></div><div style="margin-top:18px;padding-top:15px;border-top:1px solid var(--line)"><h2>Mijn katerregistraties</h2><div id="hangoverHistory"></div></div></section>
+<section class="card hangover-section" id="hangoverSection" style="margin-top:15px"><div class="sectionhead"><h2>🌤️ Hoe voel je je vandaag?</h2><span class="sub">Check-in na een drinkdag</span></div><div id="hangoverPrompt"></div><div style="margin-top:18px;padding-top:15px;border-top:1px solid var(--line)"><h2>Drinkdagen &amp; hoe ik me de dag erna voelde</h2><div id="hangoverHistory"></div></div></section>
   <section class="card" style="margin-top:15px">
         <div class="sectionhead"><h2>Agenda · drankinname per dag</h2><div class="actions"><button class="btn tiny" id="clearAll">Alles verwijderen</button></div></div>
     <div class="calendar-toolbar"><button class="btn tiny" id="calendarPrev" aria-label="Vorige maand">‹</button><strong id="calendarMonth"></strong><button class="btn tiny" id="calendarNext" aria-label="Volgende maand">›</button><button class="btn tiny" id="calendarToday">Vandaag</button></div>
@@ -261,7 +261,16 @@ function renderHangovers(){
   f.addEventListener('change',e=>{if(e.target.name!=='symptom')return;const all=[...f.querySelectorAll('[name="symptom"]')],chosen=all.filter(x=>x.checked);if(chosen.length>4)e.target.checked=false;const n=all.filter(x=>x.checked).length;all.forEach(x=>x.disabled=!x.checked&&n>=4);document.getElementById('symptomCount').textContent=n+' van 4 geselecteerd'});
   f.addEventListener('submit',e=>{e.preventDefault();const symptoms=[...f.querySelectorAll('[name="symptom"]:checked')].map(x=>SYMPTOMS[+x.value]);if(symptoms.length!==4){alert('Selecteer precies vier klachten.');return}hangovers.push({drinkDate:f.dataset.date,completedDate:todayKey(),severity:+slider.value,symptoms});saveHangovers();renderHangovers()});
  }else prompt.innerHTML='<div class="empty">Geen openstaande check-in. Als je gisteren drankjes hebt geregistreerd, verschijnt hier vandaag je vragenlijst.</div>';
- document.getElementById('hangoverHistory').innerHTML=hangovers.length?[...hangovers].sort((a,b)=>b.drinkDate.localeCompare(a.drinkDate)).map(h=>`<div class="hangover-record"><strong>${new Date(h.drinkDate+'T12:00:00').toLocaleDateString('nl-NL',{day:'numeric',month:'long',year:'numeric'})} · Kater: ${h.severity}/10</strong><small>Ingevuld op ${new Date(h.completedDate+'T12:00:00').toLocaleDateString('nl-NL')}</small><p>${h.symptoms.map(escapeHtml).join(' · ')}</p></div>`).join(''):'<div class="empty">Je hebt nog geen katerregistraties ingevuld.</div>';
+ const historyDates=[...new Set(drinks.map(keyFor))].sort((a,b)=>b.localeCompare(a));
+ document.getElementById('hangoverHistory').innerHTML=historyDates.length?historyDates.map(date=>{
+  const dayDrinks=drinks.filter(d=>keyFor(d)===date).sort((a,b)=>new Date(a.datetime)-new Date(b.datetime));
+  const total=dayDrinks.reduce((sum,d)=>sum+equivalent(d),0);
+  const outcome=hangovers.find(h=>h.drinkDate===date);
+  const dateLabel=new Date(date+'T12:00:00').toLocaleDateString('nl-NL',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+  const drinkRows=dayDrinks.map(d=>'<div class="drink" style="margin-top:7px"><div class="drinkicon">🍺</div><div class="drinkmain"><b>'+escapeHtml(d.name)+'</b><small>'+new Date(d.datetime).toLocaleTimeString('nl-NL',{hour:'2-digit',minute:'2-digit'})+' · '+d.amount+' ml · '+d.percentage+'%</small></div><div class="eq">'+fmt(equivalent(d))+' 🍺<small>standaardbier</small></div></div>').join('');
+  const outcomeHtml=outcome?'<div class="hangover-record" style="margin-top:12px"><strong>De dag erna · Kater: '+outcome.severity+'/10</strong><small>Check-in ingevuld op '+new Date(outcome.completedDate+'T12:00:00').toLocaleDateString('nl-NL')+'</small><p>'+outcome.symptoms.map(escapeHtml).join(' · ')+'</p></div>':'<div class="sub" style="margin-top:10px">Check-in voor de dag erna nog niet ingevuld.</div>';
+  return '<div class="hangover-record"><strong>'+dateLabel+'</strong><small>'+dayDrinks.length+' drankjes geregistreerd · '+fmt(total)+' standaardbier-equivalent</small>'+drinkRows+outcomeHtml+'</div>';
+ }).join(''):'<div class="empty">Je hebt nog geen drinkdagen geregistreerd.</div>';
 }
 
 hangovers=loadHangovers();
