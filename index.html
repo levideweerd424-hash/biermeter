@@ -46,7 +46,7 @@ input[type="datetime-local"]::-webkit-calendar-picker-indicator {
   input,select { min-width:0 !important; max-width:100% !important; }
   input[type="datetime-local"] { font-size:14px; }
 }
-.auth-screen{min-height:100vh;display:grid;place-items:center;padding:22px}.auth-card{width:min(100%,420px);background:linear-gradient(180deg,rgba(25,33,47,.98),rgba(18,24,35,.98));border:1px solid var(--line);border-radius:20px;padding:25px;box-shadow:0 18px 55px #0005}.auth-card h1{margin:0 0 5px;font-size:25px}.auth-card>p{color:var(--muted);margin:0 0 20px}.auth-tabs{display:flex;gap:8px;margin-bottom:18px}.auth-tabs button{flex:1}.auth-field{margin:12px 0}.auth-submit{width:100%;margin-top:8px}.auth-message{font-size:13px;color:var(--yellow);min-height:20px;margin-top:12px}.user-tools{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.user-name{font-size:13px;color:var(--muted)}/* oude login-vergrendeling verwijderd */body.authenticated .auth-screen{display:none}
+
 .calendar-toolbar{display:flex;align-items:center;justify-content:center;gap:10px;margin:12px 0 16px}.calendar-toolbar strong{min-width:145px;text-align:center;text-transform:capitalize}.calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:7px}.calendar-weekdays{margin-bottom:7px;text-align:center;color:var(--muted);font-size:12px;font-weight:700}.calendar-day{min-width:0;min-height:74px;padding:8px 4px;border:1px solid var(--line);border-radius:11px;background:#111722;color:var(--text);display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer}.calendar-day:hover{border-color:#65d69a}.calendar-day.muted{opacity:.35}.calendar-day.selected{border:2px solid var(--green);background:#1b332d}.calendar-day.today .day-number{color:var(--green);font-weight:800}.day-number{font-size:14px}.day-total{font-size:11px;color:#a9d8ff;font-weight:700;white-space:nowrap}.day-count{font-size:10px;color:var(--muted)}.calendar-detail{margin-top:18px;padding-top:15px;border-top:1px solid var(--line)}.calendar-detail h3{margin:0 0 10px;font-size:15px;text-transform:capitalize}.calendar-summary{color:var(--muted);font-size:13px;margin-bottom:12px}@media(max-width:520px){.calendar-grid{gap:4px}.calendar-day{min-height:61px;padding:6px 1px;border-radius:8px}.day-total{font-size:9px}.day-count{font-size:9px}.calendar-toolbar{gap:6px}.calendar-toolbar strong{min-width:115px;font-size:14px}}
 </style>
 </head>
@@ -129,7 +129,6 @@ input[type="datetime-local"]::-webkit-calendar-picker-indicator {
  </div>
 </div>
 
-</script>
 <script>
 const STORAGE_KEY='biermeter_drinks_v1';
 const BASE_ML=330, BASE_ABV=5;
@@ -141,7 +140,6 @@ function saveLocal(){try{localStorage.setItem(STORAGE_KEY,JSON.stringify(drinks)
 function save(){return saveLocal()}
 function equivalent(d){return (Number(d.amount)*Number(d.percentage))/(BASE_ML*BASE_ABV)}
 function pureAlcohol(d){return Number(d.amount)*(Number(d.percentage)/100)*0.789}
-function localDateKey(date=new Date()){return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`}
 function todayKey(){return localDateKey()}
 function keyFor(d){return localDateKey(new Date(d.datetime))}
 function todayDrinks(){return drinks.filter(d=>keyFor(d)===todayKey()).sort((a,b)=>new Date(a.datetime)-new Date(b.datetime))}
