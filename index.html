@@ -48,7 +48,7 @@ input[type="datetime-local"]::-webkit-calendar-picker-indicator {
 }
 
 .calendar-toolbar{display:flex;align-items:center;justify-content:center;gap:10px;margin:12px 0 16px}.calendar-toolbar strong{min-width:145px;text-align:center;text-transform:capitalize}.calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:7px}.calendar-weekdays{margin-bottom:7px;text-align:center;color:var(--muted);font-size:12px;font-weight:700}.calendar-day{min-width:0;min-height:74px;padding:8px 4px;border:1px solid var(--line);border-radius:11px;background:#111722;color:var(--text);display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer}.calendar-day:hover{border-color:#65d69a}.calendar-day.muted{opacity:.35}.calendar-day.selected{border:2px solid var(--green);background:#1b332d}.calendar-day.today .day-number{color:var(--green);font-weight:800}.day-number{font-size:14px}.day-total{font-size:11px;color:#a9d8ff;font-weight:700;white-space:nowrap}.day-count{font-size:10px;color:var(--muted)}.calendar-detail{margin-top:18px;padding-top:15px;border-top:1px solid var(--line)}.calendar-detail h3{margin:0 0 10px;font-size:15px;text-transform:capitalize}.calendar-summary{color:var(--muted);font-size:13px;margin-bottom:12px}@media(max-width:520px){.calendar-grid{gap:4px}.calendar-day{min-height:61px;padding:6px 1px;border-radius:8px}.day-total{font-size:9px}.day-count{font-size:9px}.calendar-toolbar{gap:6px}.calendar-toolbar strong{min-width:115px;font-size:14px}}
-</style>
+.hangover-section{margin-top:15px}.symptom-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:12px 0}.symptom-option{display:flex;align-items:flex-start;gap:9px;padding:10px;background:#111722;border:1px solid #303c50;border-radius:11px;color:var(--text);font-size:13px;cursor:pointer}.symptom-option input{width:18px;height:18px;flex:0 0 18px;margin:1px 0 0;accent-color:var(--green)}.symptom-option:has(input:checked){border-color:var(--green);background:#1b332d}.hangover-score{display:flex;align-items:center;gap:12px}.hangover-score input{flex:1;accent-color:var(--green)}.hangover-score output{font-size:24px;font-weight:800;min-width:28px;text-align:center;color:var(--green)}.hangover-record{padding:12px;background:#111722;border:1px solid #263142;border-radius:12px;margin-top:9px}.hangover-record strong{display:block}.hangover-record small{color:var(--muted)}.hangover-record p{margin:5px 0 0;font-size:13px;color:#cbd6e5}@media(max-width:430px){.symptom-grid{grid-template-columns:1fr}}</style>
 </head>
 <body>
 <div class="wrap">
@@ -92,7 +92,7 @@ input[type="datetime-local"]::-webkit-calendar-picker-indicator {
   </section>
 
   <section class="card" style="margin-top:15px">
-    <div class="sectionhead"><h2>Agenda · drankinname per dag</h2><div class="actions"><button class="btn tiny" id="clearAll">Alles verwijderen</button></div></div>
+<section class="card hangover-section" id="hangoverSection" style="margin-top:15px"><div class="sectionhead"><h2>🌤️ Hoe voel je je vandaag?</h2><span class="sub">Check-in na een drinkdag</span></div><div id="hangoverPrompt"></div><div style="margin-top:18px;padding-top:15px;border-top:1px solid var(--line)"><h2>Mijn katerregistraties</h2><div id="hangoverHistory"></div></div></section>\n  <section class="card" style="margin-top:15px">\n        <div class="sectionhead"><h2>Agenda · drankinname per dag</h2><div class="actions"><button class="btn tiny" id="clearAll">Alles verwijderen</button></div></div>
     <div class="calendar-toolbar"><button class="btn tiny" id="calendarPrev" aria-label="Vorige maand">‹</button><strong id="calendarMonth"></strong><button class="btn tiny" id="calendarNext" aria-label="Volgende maand">›</button><button class="btn tiny" id="calendarToday">Vandaag</button></div>
     <div class="calendar-grid calendar-weekdays"><span>Ma</span><span>Di</span><span>Wo</span><span>Do</span><span>Vr</span><span>Za</span><span>Zo</span></div>
     <div class="calendar-grid" id="calendarDays"></div>
@@ -201,11 +201,11 @@ document.getElementById('drinkForm').addEventListener('submit',e=>{
  e.preventDefault();
  const d={id:(window.crypto&&crypto.randomUUID?crypto.randomUUID():String(Date.now())+'-'+Math.random().toString(36).slice(2)),name:document.getElementById('name').value.trim(),percentage:Number(document.getElementById('percentage').value),amount:Number(document.getElementById('amount').value),datetime:document.getElementById('datetime').value};
  if(!d.name||d.percentage<=0||d.percentage>100||d.amount<=0)return;
- drinks.push(d);saveLocal();e.target.reset();setNow();render();
+ drinks.push(d);saveLocal();e.target.reset();setNow();render();renderHangovers();
 });
 document.addEventListener('click',e=>{
  const id=e.target.dataset.delete;
- if(id){drinks=drinks.filter(d=>String(d.id)!==String(id));saveLocal();render()}
+ if(id){drinks=drinks.filter(d=>String(d.id)!==String(id));saveLocal();render();renderHangovers()}
 });
 document.getElementById('clearAll').addEventListener('click',()=>{
  if(!drinks.length)return;
@@ -240,7 +240,27 @@ async function lookupProduct(code){code=String(code||'').replace(/\D/g,'');if(co
 }
 document.getElementById('openScanner').addEventListener('click',startScanner);document.getElementById('scannerCancel').addEventListener('click',stopScanner);document.getElementById('lookupBarcode').addEventListener('click',()=>lookupProduct(document.getElementById('manualBarcode').value));
 
-drinks=load();setNow();render();
+
+const HANGOVER_KEY='biermeter_hangovers_v1';
+const SYMPTOMS=['Hoofdpijn','Droge mond','Prikkelbaarheid en rusteloosheid','Angstgedachten en schuldgevoelens','Vermoeidheid','Minder helder kunnen nadenken','Somberheid','Overgeven','Buikpijn of aandrang om te poepen','Duizeligheid'];
+let hangovers=[];
+function loadHangovers(){try{return JSON.parse(localStorage.getItem(HANGOVER_KEY)||'[]')}catch(e){return []}}
+function saveHangovers(){try{localStorage.setItem(HANGOVER_KEY,JSON.stringify(hangovers));return true}catch(e){return false}}
+function renderHangovers(){
+ const today=todayKey(),done=new Set(hangovers.map(h=>h.drinkDate));
+ const pending=[...new Set(drinks.map(keyFor))].filter(k=>k<today&&!done.has(k)).sort();
+ const prompt=document.getElementById('hangoverPrompt');
+ if(pending.length){
+  const d=pending[0],label=new Date(d+'T12:00:00').toLocaleDateString('nl-NL',{weekday:'long',day:'numeric',month:'long'});
+  prompt.innerHTML=`<p class="sub">Je hebt op <strong>${label}</strong> drankjes geregistreerd. Hoe voelde je je de dag erna?</p><form id="hangoverForm" data-date="${d}"><div class="field"><label for="hangoverSeverity">Hoe erg was je kater? (1 = mild, 10 = zeer erg)</label><div class="hangover-score"><input id="hangoverSeverity" type="range" min="1" max="10" value="5"><output id="hangoverScoreValue">5</output></div></div><div class="field" style="margin-top:16px"><label>Kies precies 4 klachten waar je het meeste last van had.</label><div class="symptom-grid">${SYMPTOMS.map((s,i)=>`<label class="symptom-option"><input type="checkbox" name="symptom" value="${i}"><span>${s}</span></label>`).join('')}</div><p class="sub" id="symptomCount">0 van 4 geselecteerd</p></div><button class="btn primary" type="submit" style="width:100%;margin-top:8px">Check-in opslaan</button></form>`;
+  const f=document.getElementById('hangoverForm'),slider=document.getElementById('hangoverSeverity');
+  slider.addEventListener('input',()=>document.getElementById('hangoverScoreValue').textContent=slider.value);
+  f.addEventListener('change',e=>{if(e.target.name!=='symptom')return;const all=[...f.querySelectorAll('[name="symptom"]')],chosen=all.filter(x=>x.checked);if(chosen.length>4)e.target.checked=false;const n=all.filter(x=>x.checked).length;all.forEach(x=>x.disabled=!x.checked&&n>=4);document.getElementById('symptomCount').textContent=n+' van 4 geselecteerd'});
+  f.addEventListener('submit',e=>{e.preventDefault();const symptoms=[...f.querySelectorAll('[name="symptom"]:checked')].map(x=>SYMPTOMS[+x.value]);if(symptoms.length!==4){alert('Selecteer precies vier klachten.');return}hangovers.push({drinkDate:f.dataset.date,completedDate:todayKey(),severity:+slider.value,symptoms});saveHangovers();renderHangovers()});
+ }else prompt.innerHTML='<div class="empty">Geen openstaande check-in. Als je gisteren drankjes hebt geregistreerd, verschijnt hier vandaag je vragenlijst.</div>';
+ document.getElementById('hangoverHistory').innerHTML=hangovers.length?[...hangovers].sort((a,b)=>b.drinkDate.localeCompare(a.drinkDate)).map(h=>`<div class="hangover-record"><strong>${new Date(h.drinkDate+'T12:00:00').toLocaleDateString('nl-NL',{day:'numeric',month:'long',year:'numeric'})} · Kater: ${h.severity}/10</strong><small>Ingevuld op ${new Date(h.completedDate+'T12:00:00').toLocaleDateString('nl-NL')}</small><p>${h.symptoms.map(escapeHtml).join(' · ')}</p></div>`).join(''):'<div class="empty">Je hebt nog geen katerregistraties ingevuld.</div>';
+}
+\nhangovers=loadHangovers();\ndrinks=load();setNow();render();renderHangovers();
 </script>
 </body>
 </html>
