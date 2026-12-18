@@ -92,7 +92,9 @@ input[type="datetime-local"]::-webkit-calendar-picker-indicator {
   </section>
 
   <section class="card" style="margin-top:15px">
-<section class="card hangover-section" id="hangoverSection" style="margin-top:15px"><div class="sectionhead"><h2>🌤️ Hoe voel je je vandaag?</h2><span class="sub">Check-in na een drinkdag</span></div><div id="hangoverPrompt"></div><div style="margin-top:18px;padding-top:15px;border-top:1px solid var(--line)"><h2>Mijn katerregistraties</h2><div id="hangoverHistory"></div></div></section>\n  <section class="card" style="margin-top:15px">\n        <div class="sectionhead"><h2>Agenda · drankinname per dag</h2><div class="actions"><button class="btn tiny" id="clearAll">Alles verwijderen</button></div></div>
+<section class="card hangover-section" id="hangoverSection" style="margin-top:15px"><div class="sectionhead"><h2>🌤️ Hoe voel je je vandaag?</h2><span class="sub">Check-in na een drinkdag</span></div><div id="hangoverPrompt"></div><div style="margin-top:18px;padding-top:15px;border-top:1px solid var(--line)"><h2>Mijn katerregistraties</h2><div id="hangoverHistory"></div></div></section>
+  <section class="card" style="margin-top:15px">
+        <div class="sectionhead"><h2>Agenda · drankinname per dag</h2><div class="actions"><button class="btn tiny" id="clearAll">Alles verwijderen</button></div></div>
     <div class="calendar-toolbar"><button class="btn tiny" id="calendarPrev" aria-label="Vorige maand">‹</button><strong id="calendarMonth"></strong><button class="btn tiny" id="calendarNext" aria-label="Volgende maand">›</button><button class="btn tiny" id="calendarToday">Vandaag</button></div>
     <div class="calendar-grid calendar-weekdays"><span>Ma</span><span>Di</span><span>Wo</span><span>Do</span><span>Vr</span><span>Za</span><span>Zo</span></div>
     <div class="calendar-grid" id="calendarDays"></div>
@@ -214,7 +216,8 @@ document.getElementById('clearAll').addEventListener('click',()=>{
 document.getElementById('exportBtn').addEventListener('click',()=>{
  if(!drinks.length){alert('Er zijn nog geen gegevens om te exporteren.');return}
  const rows=[['Naam','Alcoholpercentage','Hoeveelheid ml','Datum/tijd','Equivalent 33cl 5%','Pure alcohol gram'],...drinks.map(d=>[d.name,d.percentage,d.amount,d.datetime,equivalent(d).toFixed(3),pureAlcohol(d).toFixed(1)])];
- const csv=rows.map(r=>r.map(v=>'"'+String(v).replaceAll('"','""')+'"').join(';')).join('\r\n');
+ const csv=rows.map(r=>r.map(v=>'"'+String(v).replaceAll('"','""')+'"').join(';')).join('\r
+');
  const blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='biermeter-geschiedenis.csv';a.click();URL.revokeObjectURL(a.href);
 });
 document.getElementById('modalClose').onclick=()=>document.getElementById('modal').classList.remove('show');
@@ -260,7 +263,9 @@ function renderHangovers(){
  }else prompt.innerHTML='<div class="empty">Geen openstaande check-in. Als je gisteren drankjes hebt geregistreerd, verschijnt hier vandaag je vragenlijst.</div>';
  document.getElementById('hangoverHistory').innerHTML=hangovers.length?[...hangovers].sort((a,b)=>b.drinkDate.localeCompare(a.drinkDate)).map(h=>`<div class="hangover-record"><strong>${new Date(h.drinkDate+'T12:00:00').toLocaleDateString('nl-NL',{day:'numeric',month:'long',year:'numeric'})} · Kater: ${h.severity}/10</strong><small>Ingevuld op ${new Date(h.completedDate+'T12:00:00').toLocaleDateString('nl-NL')}</small><p>${h.symptoms.map(escapeHtml).join(' · ')}</p></div>`).join(''):'<div class="empty">Je hebt nog geen katerregistraties ingevuld.</div>';
 }
-\nhangovers=loadHangovers();\ndrinks=load();setNow();render();renderHangovers();
+
+hangovers=loadHangovers();
+drinks=load();setNow();render();renderHangovers();
 </script>
 </body>
 </html>
