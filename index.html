@@ -51,21 +51,10 @@ input[type="datetime-local"]::-webkit-calendar-picker-indicator {
 </style>
 </head>
 <body>
-<div class="auth-screen" id="authScreen"><section class="auth-card">
-<div class="brand" style="margin-bottom:20px"><div class="logo">🍺</div><div><h1>Biermeter</h1><p>Jouw persoonlijke alcoholtracker</p></div></div>
-<h2 id="authTitle">Welkom terug</h2><p id="authIntro">Log in om je persoonlijke biermeter te openen.</p>
-<div class="auth-tabs"><button class="btn primary" id="showLogin" type="button">Inloggen</button><button class="btn" id="showRegister" type="button">Account maken</button></div>
-<form id="authForm">
-<div class="auth-field" id="usernameField"><label for="authUsername">Gebruikersnaam</label><input id="authUsername" autocomplete="username" minlength="3" maxlength="24" pattern="[A-Za-z0-9._-]+" placeholder="Bijv. bierliefhebber"></div>
-<div class="auth-field"><label for="authPassword">Wachtwoord</label><input id="authPassword" type="password" autocomplete="current-password" minlength="8" placeholder="Minimaal 8 tekens" required></div>
-<button class="btn primary auth-submit" id="authSubmit" type="submit">Inloggen</button></form>
-<div class="auth-message" id="authMessage" role="status"></div>
-<p style="font-size:11px;margin:12px 0 0">Kies een uniek wachtwoord. Gebruikersnamen mogen letters, cijfers, punten, streepjes en underscores bevatten.</p>
-</section></div>
 <div class="wrap">
   <header class="header">
     <div class="brand"><div class="logo">🍺</div><div><h1>Biermeter</h1><p>Jouw persoonlijke alcoholtracker</p></div></div>
-    <div class="user-tools"><span class="user-name" id="signedInAs"></span><button class="btn tiny" id="logoutBtn" type="button">Uitloggen</button><button class="btn tiny" id="exportBtn">⬇ Export CSV</button></div>
+    <button class="btn tiny" id="exportBtn">⬇ Export CSV</button>
   </header>
 
   <div class="grid">
@@ -124,14 +113,12 @@ input[type="datetime-local"]::-webkit-calendar-picker-indicator {
     </div>
   </section>
 
-  <div id="cloudStatus" class="cloud-status pending">Verbinden met database…</div>
-<div class="foot">Je registraties worden beveiligd opgeslagen in Supabase en gekoppeld aan deze browsergebruiker. Dit is een grove alcoholberekening, geen meting van je bloedalcoholgehalte of daadwerkelijke dronkenschap. Alcohol beïnvloedt mensen verschillend. Drink niet verder om een doel of niveau te bereiken en combineer alcohol niet met medicatie.</div>
+  <div class="foot">Je registraties worden lokaal op dit apparaat opgeslagen. Dit is een grove alcoholberekening, geen meting van je bloedalcoholgehalte of daadwerkelijke dronkenschap. Alcohol beïnvloedt mensen verschillend. Drink niet verder om een doel of niveau te bereiken en combineer alcohol niet met medicatie.</div>
 </div>
 
 <div class="modalback" id="modal">
   <div class="modal"><h2 id="modalTitle">Waarschuwing</h2><p id="modalMessage"></p><div class="modalbuttons"><button class="btn" id="modalClose">Begrepen</button></div></div>
 </div>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <div class="modalback" id="scannerModal" style="z-index:30">
  <div class="modal" style="max-width:520px">
   <h2>📷 Barcode scannen</h2>
@@ -144,73 +131,14 @@ input[type="datetime-local"]::-webkit-calendar-picker-indicator {
 
 </script>
 <script>
-const SUPABASE_URL="https://tevuqqigftwjlaalspal.supabase.co";
-const SUPABASE_KEY="sb_publishable_xhO4IE7iZo5e8qkTH2ppDQ_G1Fahkc0";
-const supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
-let currentUser=null,syncReady=false;
 const STORAGE_KEY='biermeter_drinks_v1';
 const BASE_ML=330, BASE_ABV=5;
 let drinks=[],shownWarnings={};
+let syncReady=true;
 let calendarCursor=new Date();let selectedCalendarDate=localDateKey(new Date());
 function load(){try{return JSON.parse(localStorage.getItem(STORAGE_KEY)||'[]')}catch(e){return []}}
 function saveLocal(){try{localStorage.setItem(STORAGE_KEY,JSON.stringify(drinks));return true}catch(e){return false}}
 function save(){return saveLocal()}
-function fromDb(r){return {id:r.id,name:r.drink_name,percentage:Number(r.alcohol_percentage),amount:Number(r.volume_ml),datetime:r.consumed_at}}
-let authMode='login';
-function setAuthMode(mode){authMode=mode;const reg=mode==='register';document.getElementById('authTitle').textContent=reg?'Maak je account aan':'Welkom terug';document.getElementById('authIntro').textContent=reg?'Kies een gebruikersnaam en wachtwoord.':'Log in met je gebruikersnaam en wachtwoord.';document.getElementById('usernameField').style.display='block';document.getElementById('authUsername').required=true;document.getElementById('authUsername').autocomplete='username';document.getElementById('authSubmit').textContent=reg?'Account aanmaken':'Inloggen';document.getElementById('authPassword').autocomplete=reg?'new-password':'current-password';document.getElementById('showLogin').classList.toggle('primary',!reg);document.getElementById('showRegister').classList.toggle('primary',reg);document.getElementById('authMessage').textContent=''}
-document.getElementById('showLogin').addEventListener('click',()=>setAuthMode('login'));
-document.getElementById('showRegister').addEventListener('click',()=>setAuthMode('register'));
-function setCloudStatus(text,kind){let el=document.getElementById('cloudStatus');if(el){el.textContent=text;el.className='cloud-status '+kind}}
-async function loadUserData(){const {data,error}=await supabaseClient.from('drinks').select('*').order('consumed_at',{ascending:false});if(error)throw error;drinks=(data||[]).map(fromDb);saveLocal();syncReady=true;document.body.classList.add('authenticated');const shown=currentUser.user_metadata?.username||localStorage.getItem('biermeter_username_'+currentUser.id)||'gebruiker';document.getElementById('signedInAs').textContent='Ingelogd als '+shown;render();setCloudStatus('✓ Verbonden met database','ok')}
-function usernameToInternalEmail(username){return username.trim().toLowerCase()+'@users.example.com'}
-async function cloudAuthSubmit(e){
- e.preventDefault();
- const username=document.getElementById('authUsername').value.trim();
- const password=document.getElementById('authPassword').value;
- const msg=document.getElementById('authMessage'),btn=document.getElementById('authSubmit');
- if(!/^[A-Za-z0-9._-]{3,24}$/.test(username)){msg.textContent='Gebruik 3–24 tekens: letters, cijfers, punt, streepje of underscore.';return}
- if(password.length<8){msg.textContent='Je wachtwoord moet minimaal 8 tekens bevatten.';return}
- btn.disabled=true;btn.textContent='Even wachten…';msg.textContent='';
- try{
-  const email=usernameToInternalEmail(username);
-  if(authMode==='register'){
-   const {data,error}=await supabaseClient.auth.signUp({email,password,options:{data:{username}}});
-   if(error)throw error;
-   if(!data.session){msg.textContent='Supabase heeft geen sessie aangemaakt. Controleer of Confirm signup uit staat bij Authentication → Sign In / Providers → Email.';return}
-   currentUser=data.user||data.session.user;
-  }else{
-   const {data,error}=await supabaseClient.auth.signInWithPassword({email,password});
-   if(error)throw error;
-   currentUser=data.user;
-  }
-  if(!currentUser)throw new Error('Account kon niet worden geopend. Probeer het opnieuw.');
-  localStorage.setItem('biermeter_username_'+currentUser.id,username);
-  await loadUserData();
-  document.getElementById('authPassword').value='';
- }catch(err){
-  const m=String(err.message||'');
-  if(/rate limit|email rate limit/i.test(m))msg.textContent='Supabase blokkeert tijdelijk nieuwe registraties. Controleer Confirm signup: deze moet UIT staan. Wacht daarna tot de tijdelijke limiet is gereset.';
-  else if(/already registered|already been registered|user already exists/i.test(m))msg.textContent='Deze gebruikersnaam bestaat al. Kies Inloggen of gebruik een andere gebruikersnaam.';
-  else msg.textContent=m||'Er is iets misgegaan.';
- }finally{btn.disabled=false;btn.textContent=authMode==='register'?'Account aanmaken':'Inloggen'}
-}
-document.getElementById('authForm').addEventListener('submit',cloudAuthSubmit);
-document.getElementById('logoutBtn').addEventListener('click',async()=>{await supabaseClient.auth.signOut();currentUser=null;syncReady=false;drinks=[];document.body.classList.remove('authenticated');document.getElementById('authPassword').value='';setAuthMode('login')});
-async function initCloud(){
- try{
-  const {data:{session},error}=await supabaseClient.auth.getSession();
-  if(error)throw error;
-  if(session&&!session.user.is_anonymous){currentUser=session.user;await loadUserData()}
-  else{
-   // Geen anonieme accounts meer aanmaken: registratie gebruikt direct e-mail + wachtwoord.
-   if(session?.user?.is_anonymous){await supabaseClient.auth.signOut()}
-   setCloudStatus('Log in om je persoonlijke registraties te bekijken','pending');
-  }
- }catch(err){console.error(err);document.getElementById('authMessage').textContent='Verbinding met Supabase mislukt: '+(err.message||err);setCloudStatus('Databaseverbinding mislukt','error')}
-}
-async function cloudInsert(d){if(!syncReady||!currentUser)throw new Error('Log eerst in');const {error}=await supabaseClient.from('drinks').insert({user_id:currentUser.id,drink_name:d.name,alcohol_percentage:d.percentage,volume_ml:d.amount,consumed_at:new Date(d.datetime).toISOString()});if(error)throw error}
-async function cloudDelete(id){const {error}=await supabaseClient.from('drinks').delete().eq('id',id);if(error)throw error}
-async function cloudDeleteAll(){const {error}=await supabaseClient.from('drinks').delete().eq('user_id',currentUser.id);if(error)throw error}
 function equivalent(d){return (Number(d.amount)*Number(d.percentage))/(BASE_ML*BASE_ABV)}
 function pureAlcohol(d){return Number(d.amount)*(Number(d.percentage)/100)*0.789}
 function localDateKey(date=new Date()){return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`}
@@ -271,23 +199,19 @@ document.getElementById('calendarToday').addEventListener('click',()=>{calendarC
 document.getElementById('calendarDays').addEventListener('click',e=>{const b=e.target.closest('[data-caldate]');if(!b)return;selectedCalendarDate=b.dataset.caldate;const d=new Date(selectedCalendarDate+'T12:00:00');calendarCursor=new Date(d.getFullYear(),d.getMonth(),1);renderCalendar()});
 function escapeHtml(str){return String(str).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function setNow(){const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());document.getElementById('datetime').value=d.toISOString().slice(0,16)}
-document.getElementById('drinkForm').addEventListener('submit',async e=>{
+document.getElementById('drinkForm').addEventListener('submit',e=>{
  e.preventDefault();
- if(!syncReady){alert('De database is nog niet verbonden. Wacht even en probeer opnieuw.');return;}
  const d={id:(window.crypto&&crypto.randomUUID?crypto.randomUUID():String(Date.now())+'-'+Math.random().toString(36).slice(2)),name:document.getElementById('name').value.trim(),percentage:Number(document.getElementById('percentage').value),amount:Number(document.getElementById('amount').value),datetime:document.getElementById('datetime').value};
  if(!d.name||d.percentage<=0||d.percentage>100||d.amount<=0)return;
- const btn=e.submitter; if(btn){btn.disabled=true;btn.textContent='Opslaan…'}
- try{await cloudInsert(d);drinks.push(d);saveLocal();e.target.reset();setNow();render();setCloudStatus('✓ Drankje opgeslagen in Supabase','ok');}
- catch(err){console.error(err);alert('Drankje opslaan is mislukt: '+(err.message||err));setCloudStatus('Opslaan mislukt','error');}
- finally{if(btn){btn.disabled=false;btn.textContent='Drank toevoegen'}}
+ drinks.push(d);saveLocal();e.target.reset();setNow();render();
 });
 document.addEventListener('click',e=>{
  const id=e.target.dataset.delete;
- if(id){(async()=>{try{await cloudDelete(id);drinks=drinks.filter(d=>d.id!==id);saveLocal();render()}catch(err){alert('Verwijderen mislukt: '+(err.message||err));}})()}
+ if(id){drinks=drinks.filter(d=>String(d.id)!==String(id));saveLocal();render()}
 });
 document.getElementById('clearAll').addEventListener('click',()=>{
  if(!drinks.length)return;
- if(confirm('Weet je zeker dat je alle geregistreerde drankjes en geschiedenis wilt verwijderen?')){(async()=>{try{await cloudDeleteAll();drinks=[];saveLocal();render()}catch(err){alert('Alles verwijderen mislukt: '+(err.message||err));}})()}
+ if(confirm('Weet je zeker dat je alle geregistreerde drankjes en geschiedenis wilt verwijderen?')){drinks=[];saveLocal();render()}
 });
 document.getElementById('exportBtn').addEventListener('click',()=>{
  if(!drinks.length){alert('Er zijn nog geen gegevens om te exporteren.');return}
@@ -318,7 +242,7 @@ async function lookupProduct(code){code=String(code||'').replace(/\D/g,'');if(co
 }
 document.getElementById('openScanner').addEventListener('click',startScanner);document.getElementById('scannerCancel').addEventListener('click',stopScanner);document.getElementById('lookupBarcode').addEventListener('click',()=>lookupProduct(document.getElementById('manualBarcode').value));
 
-setNow();render();setAuthMode('login');initCloud();
+drinks=load();setNow();render();
 </script>
 </body>
 </html>
