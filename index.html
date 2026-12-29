@@ -199,7 +199,10 @@ document.getElementById('calendarToday').addEventListener('click',()=>{calendarC
 document.getElementById('calendarDays').addEventListener('click',e=>{const b=e.target.closest('[data-caldate]');if(!b)return;selectedCalendarDate=b.dataset.caldate;const d=new Date(selectedCalendarDate+'T12:00:00');calendarCursor=new Date(d.getFullYear(),d.getMonth(),1);renderCalendar()});
 function escapeHtml(str){return String(str).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function setNow(){const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());document.getElementById('datetime').value=d.toISOString().slice(0,16)}
+let addingDrink=false;
 function addDrink(){
+ if(addingDrink)return;
+ addingDrink=true;
  const message=document.getElementById('formMessage');
  message.textContent='Bezig met toevoegen…';message.style.color='#287a35';
  let stage='invoer lezen';
@@ -220,10 +223,11 @@ function addDrink(){
   message.textContent='Fout bij stap "'+stage+'": '+(error&&error.message?error.message:String(error));
   message.style.color='#b42318';
   console.error('Biermeter addDrink error at '+stage,error);
+ }finally{
+  addingDrink=false;
  }
 }
 document.getElementById('addDrinkButton').addEventListener('click',addDrink);
-document.getElementById('drinkForm').addEventListener('submit',e=>{e.preventDefault();addDrink()});
 
 document.addEventListener('click',e=>{
  const id=e.target.dataset.delete;
