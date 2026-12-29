@@ -81,7 +81,7 @@ input[type="datetime-local"]::-webkit-calendar-picker-indicator {
           <div class="field"><label for="amount">Inhoud van je drankje (ml)</label><input id="amount" type="number" min="1" max="5000" step="1" placeholder="330" required></div>
           <div class="field full"><label for="datetime">Datum en tijd</label><input id="datetime" type="datetime-local" required></div>
         </div>
-        <div class="form-actions"><button class="btn primary" type="submit">Drank toevoegen</button><button class="btn" type="reset">Leegmaken</button></div>
+        <div class="form-actions"><button class="btn primary" type="submit">Drank toevoegen</button><button class="btn" type="reset">Leegmaken</button></div><p id="formMessage" role="status" aria-live="polite" style="min-height:1.3em;margin:10px 0 0"></p>
       </form>
     </section>
   </div>
@@ -201,10 +201,16 @@ function escapeHtml(str){return String(str).replace(/[&<>"']/g,c=>({'&':'&amp;',
 function setNow(){const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());document.getElementById('datetime').value=d.toISOString().slice(0,16)}
 document.getElementById('drinkForm').addEventListener('submit',e=>{
  e.preventDefault();
- const d={id:(window.crypto&&crypto.randomUUID?crypto.randomUUID():String(Date.now())+'-'+Math.random().toString(36).slice(2)),name:document.getElementById('name').value.trim(),percentage:Number(document.getElementById('percentage').value),amount:Number(document.getElementById('amount').value),datetime:document.getElementById('datetime').value};
- if(!d.name||d.percentage<=0||d.percentage>100||d.amount<=0)return;
- drinks.push(d);saveLocal();e.target.reset();setNow();render();renderHangovers();
+ const message=document.getElementById('formMessage');
+ const d={id:(window.crypto&&window.crypto.randomUUID?window.crypto.randomUUID():String(Date.now())+'-'+Math.random().toString(36).slice(2)),name:document.getElementById('name').value.trim(),percentage:Number(document.getElementById('percentage').value),amount:Number(document.getElementById('amount').value),datetime:document.getElementById('datetime').value};
+ if(!d.name||!Number.isFinite(d.percentage)||d.percentage<=0||d.percentage>100||!Number.isFinite(d.amount)||d.amount<=0){message.textContent='Controleer de naam, het alcoholpercentage en de inhoud.';message.style.color='#b42318';return}
+ drinks.push(d);
+ const stored=saveLocal();
+ e.target.reset();setNow();render();renderHangovers();
+ message.textContent=stored?'Drankje toegevoegd en opgeslagen.':'Drankje toegevoegd, maar opslaan in deze browser is geblokkeerd. Controleer je browserinstellingen.';
+ message.style.color=stored?'#287a35':'#b42318';
 });
+
 document.addEventListener('click',e=>{
  const id=e.target.dataset.delete;
  if(id){drinks=drinks.filter(d=>String(d.id)!==String(id));saveLocal();render();renderHangovers()}
