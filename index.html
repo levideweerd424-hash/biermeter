@@ -81,7 +81,7 @@ input[type="datetime-local"]::-webkit-calendar-picker-indicator {
           <div class="field"><label for="amount">Inhoud van je drankje (ml)</label><input id="amount" type="number" min="1" max="5000" step="1" placeholder="330" required></div>
           <div class="field full"><label for="datetime">Datum en tijd</label><input id="datetime" type="datetime-local" required></div>
         </div>
-        <div class="form-actions"><button class="btn primary" id="addDrinkButton" type="button">Drank toevoegen</button><button class="btn" type="reset">Leegmaken</button></div><p id="formMessage" role="status" aria-live="polite" style="min-height:1.3em;margin:10px 0 0"></p>
+        <div class="form-actions"><button class="btn primary" id="addDrinkButton" type="button" onclick="addDrink()">Drank toevoegen</button><button class="btn" type="reset">Leegmaken</button></div><p id="formMessage" role="status" aria-live="polite" style="min-height:1.3em;margin:10px 0 0"></p>
       </form>
     </section>
   </div>
@@ -201,6 +201,7 @@ function escapeHtml(str){return String(str).replace(/[&<>"']/g,c=>({'&':'&amp;',
 function setNow(){const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());document.getElementById('datetime').value=d.toISOString().slice(0,16)}
 function addDrink(){
  const message=document.getElementById('formMessage');
+ message.textContent='Bezig met toevoegen…';message.style.color='#287a35';
  let stage='invoer lezen';
  try{
   const d={id:(window.crypto&&window.crypto.randomUUID?window.crypto.randomUUID():String(Date.now())+'-'+Math.random().toString(36).slice(2)),name:document.getElementById('name').value.trim(),percentage:Number(document.getElementById('percentage').value),amount:Number(document.getElementById('amount').value),datetime:document.getElementById('datetime').value};
