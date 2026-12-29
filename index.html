@@ -212,13 +212,8 @@ function addDrink(){
   if(!stored){drinks.pop();message.textContent='Opslaan is door deze browser geblokkeerd. Controleer Safari/Chrome-instellingen voor websitegegevens.';message.style.color='#b42318';return}
   message.textContent='✓ Drankje opgeslagen.';
   message.style.color='#287a35';
-  stage='weergave bijwerken';
-  document.getElementById('todayList').innerHTML=todayDrinks().map(row).join('');
-  document.getElementById('todayDrinks').textContent=todayDrinks().length;
-  document.getElementById('totalAlcohol').textContent=Math.round(todayDrinks().reduce((sum,x)=>sum+pureAlcohol(x),0))+' g';
-  stage='agenda bijwerken';
-  renderCalendar();
-  stage='geschiedenis bijwerken';
+  stage='alle dashboardonderdelen bijwerken';
+  render();
   renderHangovers();
   document.getElementById('drinkForm').reset();setNow();
  }catch(error){
