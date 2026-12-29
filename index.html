@@ -87,12 +87,7 @@ input[type="datetime-local"]::-webkit-calendar-picker-indicator {
   </div>
 
   <section class="card" style="margin-top:15px">
-    <div class="sectionhead"><h2>Dranken van vandaag</h2><span class="sub" id="todayDate"></span></div>
-    <div class="list" id="todayList"></div>
-  </section>
-
-  <section class="card" style="margin-top:15px">
-<section class="card hangover-section" id="hangoverSection" style="margin-top:15px"><div class="sectionhead"><h2>🌤️ Hoe voel je je vandaag?</h2><span class="sub">Check-in na een drinkdag</span></div><div id="hangoverPrompt"></div><div style="margin-top:18px;padding-top:15px;border-top:1px solid var(--line)"><h2>Drinkdagen &amp; hoe ik me de dag erna voelde</h2><div id="hangoverHistory"></div></div></section>
+<section class="card hangover-section" id="hangoverSection" style="margin-top:15px"><div class="sectionhead"><h2>🌤️ Hoe voel je je vandaag?</h2><span class="sub">Check-in na een drinkdag</span></div><div id="hangoverPrompt"></div></section>
   <section class="card" style="margin-top:15px">
         <div class="sectionhead"><h2>Agenda · drankinname per dag</h2><div class="actions"><button class="btn tiny" id="clearAll">Alles verwijderen</button></div></div>
     <div class="calendar-toolbar"><button class="btn tiny" id="calendarPrev" aria-label="Vorige maand">‹</button><strong id="calendarMonth"></strong><button class="btn tiny" id="calendarNext" aria-label="Volgende maand">›</button><button class="btn tiny" id="calendarToday">Vandaag</button></div>
@@ -183,15 +178,18 @@ function renderCalendar(){
  let html='';
  for(let i=0;i<totalCells;i++){
   const date=new Date(monthStart.getFullYear(),monthStart.getMonth(),1-offset+i),key=localDateKey(date);
-  const dayDrinks=drinks.filter(d=>keyFor(d)===key),total=dayDrinks.reduce((sum,d)=>sum+equivalent(d),0);
+  const dayDrinks=drinks.filter(d=>keyFor(d)===key),dayChecks=hangovers.filter(h=>h.completedDate===key),total=dayDrinks.reduce((sum,d)=>sum+equivalent(d),0);
   const classes=['calendar-day'];if(date.getMonth()!==monthStart.getMonth())classes.push('muted');if(key===selectedCalendarDate)classes.push('selected');if(key===todayKey)classes.push('today');
-  html+=`<button type="button" class="${classes.join(' ')}" data-caldate="${key}"><span class="day-number">${date.getDate()}</span>${dayDrinks.length?`<span class="day-total">${fmt(total)} 🍺</span><span class="day-count">${dayDrinks.length} drank${dayDrinks.length===1?'je':'jes'}</span>`:'<span class="day-count">—</span>'}</button>`;
+  html+=`<button type="button" class="${classes.join(' ')}" data-caldate="${key}"><span class="day-number">${date.getDate()}</span>${dayDrinks.length?`<span class="day-total">${fmt(total)} 🍺</span><span class="day-count">${dayDrinks.length} drank${dayDrinks.length===1?'je':'jes'}</span>`:''}${dayChecks.length?'<span class="day-count">✓ check-in</span>':''}${!dayDrinks.length&&!dayChecks.length?'<span class="day-count">—</span>':''}</button>`;
  }
  document.getElementById('calendarDays').innerHTML=html;
  const selected=new Date(selectedCalendarDate+'T12:00:00');
  const dayDrinks=drinks.filter(d=>keyFor(d)===selectedCalendarDate).sort((a,b)=>new Date(a.datetime)-new Date(b.datetime));
+ const dayChecks=hangovers.filter(h=>h.completedDate===selectedCalendarDate);
  const total=dayDrinks.reduce((sum,d)=>sum+equivalent(d),0);
- document.getElementById('calendarDetail').innerHTML=`<h3>${selected.toLocaleDateString('nl-NL',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</h3><div class="calendar-summary">${dayDrinks.length} drankje${dayDrinks.length===1?'':'s'} · ${fmt(total)} standaardbier-equivalent · ${Math.round(dayDrinks.reduce((sum,d)=>sum+pureAlcohol(d),0))} gram pure alcohol</div>${dayDrinks.length?`<div class="list">${dayDrinks.map(row).join('')}</div>`:'<div class="empty">Geen drankjes geregistreerd op deze dag.</div>'}`;
+ const drinkHtml=dayDrinks.length?`<div class="calendar-summary">${dayDrinks.length} drankje${dayDrinks.length===1?'':'s'} · ${fmt(total)} standaardbier-equivalent · ${Math.round(dayDrinks.reduce((sum,d)=>sum+pureAlcohol(d),0))} gram pure alcohol</div><div class="list">${dayDrinks.map(row).join('')}</div>`:'<div class="empty">Geen drankjes geregistreerd op deze dag.</div>';
+ const checkHtml=dayChecks.length?dayChecks.map(h=>`<div class="hangover-record" style="margin-top:12px"><strong>Check-in · kater: ${h.severity}/10</strong><p>${(h.symptoms||[]).map(escapeHtml).join(' · ')}</p><small>Check-in ingevuld op deze datum${h.drinkDate&&h.drinkDate!==selectedCalendarDate?' · hoort bij drinkdag '+new Date(h.drinkDate+'T12:00:00').toLocaleDateString('nl-NL'):''}</small></div>`).join(''):'<div class="sub" style="margin-top:12px">Geen onderzoeksresultaten opgeslagen op deze dag.</div>';
+ document.getElementById('calendarDetail').innerHTML=`<h3>${selected.toLocaleDateString('nl-NL',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</h3><h4>Drankregistraties</h4>${drinkHtml}<h4 style="margin-top:18px">Onderzoeksresultaten / check-in</h4>${checkHtml}`;
 }
 document.getElementById('calendarPrev').addEventListener('click',()=>{calendarCursor=new Date(calendarCursor.getFullYear(),calendarCursor.getMonth()-1,1);renderCalendar()});
 document.getElementById('calendarNext').addEventListener('click',()=>{calendarCursor=new Date(calendarCursor.getFullYear(),calendarCursor.getMonth()+1,1);renderCalendar()});
