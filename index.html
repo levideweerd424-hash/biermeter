@@ -283,7 +283,7 @@ function renderHangovers(){
   const f=document.getElementById('hangoverForm'),slider=document.getElementById('hangoverSeverity');
   slider.addEventListener('input',()=>document.getElementById('hangoverScoreValue').textContent=slider.value);
   f.addEventListener('change',e=>{if(e.target.name!=='symptom')return;const all=[...f.querySelectorAll('[name="symptom"]')],chosen=all.filter(x=>x.checked);if(chosen.length>4)e.target.checked=false;const n=all.filter(x=>x.checked).length;all.forEach(x=>x.disabled=!x.checked&&n>=4);document.getElementById('symptomCount').textContent=n+' van 4 geselecteerd'});
-  f.addEventListener('submit',e=>{e.preventDefault();const symptoms=[...f.querySelectorAll('[name="symptom"]:checked')].map(x=>SYMPTOMS[+x.value]);if(symptoms.length!==4){alert('Selecteer precies vier klachten.');return}hangovers.push({drinkDate:f.dataset.date,completedDate:todayKey(),severity:+slider.value,symptoms});saveHangovers();renderHangovers()});
+  f.addEventListener('submit',e=>{e.preventDefault();const symptoms=[...f.querySelectorAll('[name="symptom"]:checked')].map(x=>SYMPTOMS[+x.value]);if(symptoms.length!==4){alert('Selecteer precies vier klachten.');return}hangovers.push({drinkDate:f.dataset.date,completedDate:todayKey(),severity:+slider.value,symptoms});saveHangovers();renderHangovers();renderCalendar()});
  }else prompt.innerHTML='<div class="empty">Geen openstaande check-in. Als je gisteren drankjes hebt geregistreerd, verschijnt hier vandaag je vragenlijst.</div>';
 
 }
