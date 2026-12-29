@@ -193,6 +193,7 @@ document.getElementById('calendarPrev').addEventListener('click',()=>{calendarCu
 document.getElementById('calendarNext').addEventListener('click',()=>{calendarCursor=new Date(calendarCursor.getFullYear(),calendarCursor.getMonth()+1,1);renderCalendar()});
 document.getElementById('calendarToday').addEventListener('click',()=>{calendarCursor=new Date();selectedCalendarDate=localDateKey(new Date());renderCalendar()});
 document.getElementById('calendarDays').addEventListener('click',e=>{const b=e.target.closest('[data-caldate]');if(!b)return;selectedCalendarDate=b.dataset.caldate;const d=new Date(selectedCalendarDate+'T12:00:00');calendarCursor=new Date(d.getFullYear(),d.getMonth(),1);renderCalendar()});
+document.getElementById('calendarDetail').addEventListener('click',e=>{const b=e.target.closest('[data-delete]');if(!b)return;e.preventDefault();e.stopPropagation();const index=drinks.findIndex(d=>String(d.id)===b.dataset.delete);if(index<0)return;const removed=drinks.splice(index,1)[0];if(!saveLocal()){drinks.splice(index,0,removed);return}render();renderHangovers()});
 function escapeHtml(str){return String(str).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function setNow(){const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());document.getElementById('datetime').value=d.toISOString().slice(0,16)}
 let addingDrink=false;
