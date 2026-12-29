@@ -216,8 +216,7 @@ document.getElementById('clearAll').addEventListener('click',()=>{
 document.getElementById('exportBtn').addEventListener('click',()=>{
  if(!drinks.length){alert('Er zijn nog geen gegevens om te exporteren.');return}
  const rows=[['Naam','Alcoholpercentage','Hoeveelheid ml','Datum/tijd','Equivalent 33cl 5%','Pure alcohol gram'],...drinks.map(d=>[d.name,d.percentage,d.amount,d.datetime,equivalent(d).toFixed(3),pureAlcohol(d).toFixed(1)])];
- const csv=rows.map(r=>r.map(v=>'"'+String(v).replaceAll('"','""')+'"').join(';')).join('\r
-');
+ const csv=rows.map(r=>r.map(v=>'"'+String(v).replaceAll('"','""')+'"').join(';')).join('\\r\\n');
  const blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='biermeter-geschiedenis.csv';a.click();URL.revokeObjectURL(a.href);
 });
 document.getElementById('modalClose').onclick=()=>document.getElementById('modal').classList.remove('show');
