@@ -160,12 +160,10 @@ function render(){
  document.getElementById('progressbar').style.width=Math.min(n/5*100,100)+'%';
  document.getElementById('todayDrinks').textContent=list.length;
  document.getElementById('totalAlcohol').textContent=Math.round(list.reduce((sum,d)=>sum+pureAlcohol(d),0)+'')+' g';
- document.getElementById('todayDate').textContent=new Date().toLocaleDateString('nl-NL',{weekday:'long',day:'numeric',month:'long'});
  const notice=document.getElementById('notice');notice.className='notice';notice.textContent='';
  if(n>5){notice.className='notice show stop';notice.textContent='🛑 Stop met drinken. Je hebt 5 of meer standaardbier-equivalenten geregistreerd. Meer drinken kan gevaarlijk zijn.'}
  else if(n>=5){notice.className='notice show stop';notice.textContent='🛑 Stop met drinken anders krijg je mogelijk een kater. Meer alcohol kan ook gevaarlijk zijn.'}
  else if(n>2){notice.className='notice show warn';notice.textContent='⚠️ Let op: aangeschoten. Je hebt meer dan 2 standaardbier-equivalenten geregistreerd. Stop bij voorkeur met drinken.'}
- document.getElementById('todayList').innerHTML=list.length?list.map(d=>row(d)).join(''):'<div class="empty">Nog geen drankjes toegevoegd vandaag.</div>';
  renderCalendar();
 }
 function row(d){return `<div class="drink"><div class="drinkicon">🍻</div><div class="drinkmain"><b>${escapeHtml(d.name)}</b><small>${d.amount} ml · ${d.percentage}% · ${fmtDate(d.datetime)}</small></div><div class="eq">${fmt(equivalent(d))} 🍺<small>equivalent</small></div><button class="del" title="Verwijderen" data-delete="${d.id}">×</button></div>`}
