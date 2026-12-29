@@ -200,8 +200,11 @@ document.getElementById('calendarDays').addEventListener('click',e=>{const b=e.t
 function escapeHtml(str){return String(str).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function setNow(){const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());document.getElementById('datetime').value=d.toISOString().slice(0,16)}
 let addingDrink=false;
+let lastDrinkSubmitAt=0;
 function addDrink(){
- if(addingDrink)return;
+ const now=Date.now();
+ if(addingDrink||now-lastDrinkSubmitAt<1500)return;
+ lastDrinkSubmitAt=now;
  addingDrink=true;
  const message=document.getElementById('formMessage');
  message.textContent='Bezig met toevoegen…';message.style.color='#287a35';
