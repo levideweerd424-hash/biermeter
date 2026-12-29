@@ -201,20 +201,29 @@ function escapeHtml(str){return String(str).replace(/[&<>"']/g,c=>({'&':'&amp;',
 function setNow(){const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());document.getElementById('datetime').value=d.toISOString().slice(0,16)}
 function addDrink(){
  const message=document.getElementById('formMessage');
+ let stage='invoer lezen';
  try{
   const d={id:(window.crypto&&window.crypto.randomUUID?window.crypto.randomUUID():String(Date.now())+'-'+Math.random().toString(36).slice(2)),name:document.getElementById('name').value.trim(),percentage:Number(document.getElementById('percentage').value),amount:Number(document.getElementById('amount').value),datetime:document.getElementById('datetime').value};
   if(!d.name||!Number.isFinite(d.percentage)||d.percentage<=0||d.percentage>100||!Number.isFinite(d.amount)||d.amount<=0||!d.datetime){message.textContent='Controleer alle velden en probeer opnieuw.';message.style.color='#b42318';return}
   drinks.push(d);
+  stage='opslaan';
   const stored=saveLocal();
-  render();renderHangovers();
+  if(!stored){drinks.pop();message.textContent='Opslaan is door deze browser geblokkeerd. Controleer Safari/Chrome-instellingen voor websitegegevens.';message.style.color='#b42318';return}
+  message.textContent='✓ Drankje opgeslagen.';
+  message.style.color='#287a35';
+  stage='weergave bijwerken';
+  document.getElementById('todayList').innerHTML=todayDrinks().map(row).join('');
+  document.getElementById('todayDrinks').textContent=todayDrinks().length;
+  document.getElementById('totalAlcohol').textContent=Math.round(todayDrinks().reduce((sum,x)=>sum+pureAlcohol(x),0))+' g';
+  stage='agenda bijwerken';
+  renderCalendar();
+  stage='geschiedenis bijwerken';
+  renderHangovers();
   document.getElementById('drinkForm').reset();setNow();
-  message.textContent=stored?'✓ Drankje toegevoegd en opgeslagen.':'Drankje toegevoegd, maar je browser blokkeert lokale opslag. Exporteer je gegevens voordat je de pagina sluit.';
-  message.style.color=stored?'#287a35':'#b42318';
  }catch(error){
-  drinks=load();
-  message.textContent='Er ging iets mis bij het toevoegen. Probeer de pagina te vernieuwen en opnieuw.';
+  message.textContent='Fout bij stap "'+stage+'": '+(error&&error.message?error.message:String(error));
   message.style.color='#b42318';
-  console.error('Biermeter addDrink error:',error);
+  console.error('Biermeter addDrink error at '+stage,error);
  }
 }
 document.getElementById('addDrinkButton').addEventListener('click',addDrink);
